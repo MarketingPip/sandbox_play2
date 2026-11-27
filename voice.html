@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Voice Agent — Single HTML CDN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .palette-1 { --bg-0: #101030; --bg-1: #050515; --b1: #984ddf; --b2: #4344ad; --b3: #74d9e1; --b4: #050515; }
+    .palette-2 { --bg-0: #545454; --bg-1: #150513; --b1: #ff3838; --b2: #ff9d7c; --b3: #ffdda0; --b4: #fff6ea; }
+    .palette-3 { --bg-0: #300030; --bg-1: #000000; --b1: #291528; --b2: #3a3e3b; --b3: #9e829c; --b4: #f0eff4; }
+    .palette-4 { --bg-0: #ffffff; --bg-1: #d3f7ff; --b1: #bb74ff; --b2: #7c7dff; --b3: #a0f8ff; --b4: #ffffff; }
+    .palette-5 { --bg-0: #968e85; --bg-1: #8cc084; --b1: #c1d7ae; --b2: #9eff72; --b3: #ffcab1; --b4: #ecdcb0; }
+    .palette-6 { --bg-0: #ffffff; --bg-1: #4e598c; --b1: #ff8c42; --b2: #fcaf58; --b3: #f9c784; --b4: #ffffff; }
+
+    .stage-bg {
+      background: radial-gradient(circle at 50% 35%, var(--bg-0), var(--bg-1));
+      transition: background 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Smoothly interpolated via JS spring/envelope loop */
+    #blobWrap {
+      --blob-scale: 0.76;
+      --blob-morph: 0.08;
+      transform: scale(var(--blob-scale));
+      will-change: transform;
+    }
+
+    .blob-spin {
+      transform-origin: 600px 600px;
+      animation: spin360 24s linear infinite;
+    }
+    .blob-spin.alt {
+      animation-direction: reverse;
+      animation-duration: 34s;
+      opacity: 0.48;
+    }
+    .blob-shape {
+      transform-origin: 600px 600px;
+      transform: scale(calc(0.75 + var(--blob-morph) * 0.28));
+      transition: fill 650ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .blob-1 { fill: var(--b1); }
+    .blob-2 { fill: var(--b2); }
+    .blob-3 { fill: var(--b3); }
+    .blob-4 { fill: var(--b4); }
+
+    @keyframes spin360 {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <div id="stage" class="stage-bg palette-1 min-h-screen w-full px-4 py-6">
+    <div class="mx-auto flex max-w-3xl flex-col gap-5">
+
+      <!-- Header -->
+      <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/45 px-4 py-3 backdrop-blur-md">
+        <div class="flex items-center gap-2.5">
+          <span id="dot" class="h-2.5 w-2.5 rounded-full bg-slate-400 transition-colors duration-500"></span>
+          <span id="status" class="text-xs font-medium text-slate-200">Click the blob to start</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div id="swatches" class="flex items-center gap-1.5">
+            <button type="button" data-p="1" class="palette-1 h-5 w-5 rounded-full border border-white/40 bg-[var(--b1)] transition-transform hover:scale-110"></button>
+            <button type="button" data-p="2" class="palette-2 h-5 w-5 rounded-full border border-white/40 bg-[var(--b1)] transition-transform hover:scale-110"></button>
+            <button type="button" data-p="3" class="palette-3 h-5 w-5 rounded-full border border-white/40 bg-[var(--b3)] transition-transform hover:scale-110"></button>
+            <button type="button" data-p="4" class="palette-4 h-5 w-5 rounded-full border border-white/40 bg-[var(--b1)] transition-transform hover:scale-110"></button>
+            <button type="button" data-p="5" class="palette-5 h-5 w-5 rounded-full border border-white/40 bg-[var(--b2)] transition-transform hover:scale-110"></button>
+            <button type="button" data-p="6" class="palette-6 h-5 w-5 rounded-full border border-white/40 bg-[var(--b1)] transition-transform hover:scale-110"></button>
+          </div>
+          <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs">
+            <input id="demoMode" type="checkbox" checked class="accent-sky-400" />
+            Demo
+          </label>
+        </div>
+      </header>
+
+      <!-- Clickable Blob + SiriWave -->
+      <section class="flex flex-col items-center rounded-3xl border border-white/15 bg-black/35 p-6 backdrop-blur-md">
+        <button
+          id="blobTrigger"
+          type="button"
+          aria-label="Click blob to connect or disconnect interview agent"
+          class="group relative flex h-56 w-56 cursor-pointer items-center justify-center rounded-full focus:outline-none"
+        >
+          <div id="blobWrap" class="h-full w-full transition-opacity duration-300 group-hover:opacity-95">
+            <svg viewBox="0 0 1200 1200" class="h-full w-full overflow-visible">
+              <defs>
+                <filter id="gooFilter" x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation="34" />
+                </filter>
+              </defs>
+              <g filter="url(#gooFilter)">
+                <g class="blob-spin">
+                  <path class="blob-shape blob-1" data-phase="0.0" d="M 100 600 q 0 -500, 500 -500 t 500 500 t -500 500 T 100 600 z" />
+                  <path class="blob-shape blob-2" data-phase="1.4" d="M 100 600 q -50 -400, 500 -500 t 450 550 t -500 500 T 100 600 z" />
+                  <path class="blob-shape blob-3" data-phase="2.8" d="M 100 600 q 0 -400, 500 -500 t 400 500 t -500 500 T 100 600 z" />
+                  <path class="blob-shape blob-4" data-phase="4.2" d="M 150 600 q 0 -600, 500 -500 t 500 550 t -500 500 T 150 600 z" />
+                </g>
+                <g class="blob-spin alt">
+                  <path class="blob-shape blob-1" data-phase="2.1" d="M 100 600 q 100 -600, 500 -500 t 400 500 t -500 500 T 100 600 z" />
+                  <path class="blob-shape blob-3" data-phase="3.5" d="M 100 600 q -50 -400, 500 -500 t 450 550 t -500 500 T 100 600 z" />
+                </g>
+              </g>
+            </svg>
+          </div>
+          <span id="blobLabel" class="pointer-events-none absolute rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white backdrop-blur-sm">
+            Click Blob to Connect
+          </span>
+        </button>
+
+        <div id="waveBox" class="-mt-4 w-full max-w-md"></div>
+        <p id="caption" class="mt-1 text-center text-sm text-slate-200">Tap the blob above to start the interview.</p>
+      </section>
+
+      <!-- Both-Sides Transcript + Text Input + Muse Bridge -->
+      <section class="flex flex-col rounded-2xl border border-white/15 bg-black/50 p-4 backdrop-blur-md">
+        <div id="transcript" class="flex h-64 flex-col gap-2.5 overflow-y-auto pr-1">
+          <div class="max-w-[82%] self-start rounded-2xl rounded-tl-sm bg-white/15 px-3.5 py-2 text-sm">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Agent</div>
+            <div>Click the blob to begin.</div>
+          </div>
+        </div>
+
+        <form id="chatForm" class="mt-3 flex gap-2 border-t border-white/10 pt-3">
+          <input id="chatInput" type="text" placeholder="Type an answer..." class="flex-1 rounded-xl border border-white/15 bg-black/60 px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:border-white/40 focus:outline-none" />
+          <button type="submit" class="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-slate-200">Send</button>
+        </form>
+
+        <div class="mt-2.5 flex items-center gap-2 text-xs text-slate-300">
+          <input id="museUrl" type="url" value="http://localhost:8787/muse/message" class="flex-1 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-slate-100 focus:outline-none" />
+          <button id="museBtn" type="button" class="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-white hover:bg-white/20">Push Last to Muse</button>
+        </div>
+      </section>
+
+    </div>
+    <audio id="audioEl" autoplay></audio>
+  </div>
+
+  <script type="module">
+    import SiriWave from "https://esm.sh/siriwave@2.4.0";
+
+    const prompts = [
+      "Tell me about a project you built recently and the toughest bug you solved.",
+      "How do you handle real-time streaming when latency or audio fluctuates?",
+      "What trade-offs do you make when shipping fast versus hardening for scale?"
+    ];
+
+    const stage = document.getElementById("stage");
+    const blobTrigger = document.getElementById("blobTrigger");
+    const blobWrap = document.getElementById("blobWrap");
+    const blobShapes = Array.from(document.querySelectorAll(".blob-shape"));
+    const blobLabel = document.getElementById("blobLabel");
+    const dot = document.getElementById("dot");
+    const status = document.getElementById("status");
+    const caption = document.getElementById("caption");
+    const transcript = document.getElementById("transcript");
+    const demoMode = document.getElementById("demoMode");
+    const audioEl = document.getElementById("audioEl");
+
+    const wave = new SiriWave({
+      container: document.getElementById("waveBox"),
+      style: "ios9",
+      width: 448,
+      height: 76,
+      amplitude: 0.1,
+      speed: 0.06,
+      autostart: true
+    });
+
+    let live = false, isTalking = false, qIdx = 0, lastAgent = "", pc = null, dc = null, mic = null;
+    let audioCtx = null, micAnalyser = null, remoteAnalyser = null, freqBuf = null;
+
+    // Smoothed state for organic grow-in / grow-out transitions
+    let currentBaseScale = 0.76;
+    let currentScale = 0.76;
+    let currentMorph = 0.08;
+    let currentWaveAmp = 0.1;
+    let lastFrameTime = performance.now();
+
+    function attachAudioMeter(stream, target) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx || !stream) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const src = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.8;
+      src.connect(analyser);
+      if (target === "mic") micAnalyser = analyser;
+      if (target === "remote") remoteAnalyser = analyser;
+      freqBuf ??= new Uint8Array(analyser.frequencyBinCount);
+    }
+
+    function readAnalyserLevel(analyser) {
+      if (!analyser || !freqBuf) return 0;
+      analyser.getByteFrequencyData(freqBuf);
+      let sum = 0;
+      for (let i = 0; i < freqBuf.length; i += 1) sum += freqBuf[i];
+      return Math.min(1, (sum / freqBuf.length) / 115);
+    }
+
+    // Asymmetric exponential smoothing: faster when growing in, softer when growing out
+    function smoothTo(current, target, dtSeconds, attackRate, releaseRate) {
+      const rate = target > current ? attackRate : releaseRate;
+      const alpha = 1 - Math.exp(-rate * dtSeconds);
+      return current + (target - current) * alpha;
+    }
+
+    function animateBlobLoop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      const targetBaseScale = live ? 1.0 : 0.76;
+      currentBaseScale = smoothTo(currentBaseScale, targetBaseScale, dt, 8.5, 4.5);
+
+      let audioLevel = 0;
+      if (live) {
+        const micLvl = readAnalyserLevel(micAnalyser);
+        const remLvl = readAnalyserLevel(remoteAnalyser);
+        const simLvl = isTalking
+          ? 0.42 + 0.32 * Math.sin(now * 0.011) * Math.cos(now * 0.0055)
+          : 0.06 + 0.03 * Math.sin(now * 0.0035);
+        audioLevel = Math.max(micLvl, remLvl, simLvl);
+      }
+
+      const desiredScale = live ? currentBaseScale + audioLevel * 0.44 : currentBaseScale;
+      const desiredMorph = live ? 0.12 + audioLevel * 0.88 : 0.06;
+
+      currentScale = smoothTo(currentScale, desiredScale, dt, 16, 6.5);
+      currentMorph = smoothTo(currentMorph, desiredMorph, dt, 14, 5.5);
+
+      blobWrap.style.setProperty("--blob-scale", currentScale.toFixed(4));
+      blobWrap.style.setProperty("--blob-morph", currentMorph.toFixed(4));
+
+      blobShapes.forEach((shape, idx) => {
+        const phase = Number(shape.dataset.phase || idx);
+        const ripple = live
+          ? 1 + Math.sin(now * 0.0045 + phase) * (0.03 + audioLevel * 0.07)
+          : 1 + Math.sin(now * 0.002 + phase) * 0.015;
+        const pathScale = (0.74 + currentMorph * 0.28) * ripple;
+        const driftX = Math.cos(now * 0.0018 + phase) * (live ? 14 + audioLevel * 22 : 6);
+        const driftY = Math.sin(now * 0.0022 + phase) * (live ? 14 + audioLevel * 22 : 6);
+        shape.setAttribute(
+          "transform",
+          `translate(${driftX.toFixed(2)} ${driftY.toFixed(2)}) scale(${pathScale.toFixed(4)})`
+        );
+      });
+
+      const targetWaveAmp = live ? 0.22 + audioLevel * 1.65 : 0.1;
+      currentWaveAmp = smoothTo(currentWaveAmp, targetWaveAmp, dt, 14, 6);
+      wave.setAmplitude(currentWaveAmp.toFixed(3));
+      wave.setSpeed((live ? 0.08 + audioLevel * 0.14 : 0.06).toFixed(3));
+
+      requestAnimationFrame(animateBlobLoop);
+    }
+    requestAnimationFrame(animateBlobLoop);
+
+    document.querySelectorAll("#swatches button").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        stage.className = `stage-bg palette-${b.dataset.p} min-h-screen w-full px-4 py-6`;
+      });
+    });
+
+    function addTurn(who, initial = "") {
+      const box = document.createElement("div");
+      const isAgent = who === "agent";
+      box.className = isAgent
+        ? "max-w-[82%] self-start rounded-2xl rounded-tl-sm bg-white/15 px-3.5 py-2 text-sm text-white"
+        : "max-w-[82%] self-end rounded-2xl rounded-tr-sm bg-emerald-400/20 px-3.5 py-2 text-sm text-emerald-50";
+      const tag = document.createElement("div");
+      tag.className = isAgent
+        ? "text-[10px] font-semibold uppercase tracking-wider text-sky-300"
+        : "text-[10px] font-semibold uppercase tracking-wider text-emerald-300";
+      tag.textContent = isAgent ? "Agent" : "You";
+      const body = document.createElement("div");
+      body.textContent = initial;
+      box.append(tag, body);
+      transcript.appendChild(box);
+      transcript.scrollTop = transcript.scrollHeight;
+      return body;
+    }
+
+    async function streamAgent(text) {
+      lastAgent = text;
+      isTalking = true;
+      const body = addTurn("agent", "");
+      for (const ch of text) {
+        body.textContent += ch;
+        caption.textContent = text.slice(Math.max(0, body.textContent.length - 64));
+        transcript.scrollTop = transcript.scrollHeight;
+        await new Promise((r) => setTimeout(r, 16));
+      }
+      isTalking = false;
+    }
+
+    function setLiveState(on, label) {
+      live = on;
+      blobLabel.textContent = on ? "Click Blob to Stop" : "Click Blob to Connect";
+      dot.className = on ? "h-2.5 w-2.5 rounded-full bg-emerald-400 transition-colors duration-500" : "h-2.5 w-2.5 rounded-full bg-slate-400 transition-colors duration-500";
+      status.textContent = label;
+    }
+
+    async function startRTC() {
+      mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      attachAudioMeter(mic, "mic");
+      pc = new RTCPeerConnection();
+      pc.ontrack = (e) => {
+        audioEl.srcObject = e.streams[0];
+        attachAudioMeter(e.streams[0], "remote");
+      };
+      dc = pc.createDataChannel("oai-events");
+      let curAgent = null;
+      dc.onmessage = ({ data }) => {
+        const ev = JSON.parse(data);
+        if (ev.type === "response.output_audio_transcript.delta" || ev.type === "response.output_text.delta") {
+          isTalking = true;
+          curAgent ??= addTurn("agent");
+          curAgent.textContent += ev.delta || "";
+          lastAgent = curAgent.textContent;
+          caption.textContent = lastAgent.slice(-64);
+        } else if (ev.type === "response.output_audio_transcript.done" || ev.type === "response.output_text.done") {
+          curAgent = null;
+          isTalking = false;
+        } else if (ev.type === "conversation.item.input_audio_transcription.completed" && ev.transcript) {
+          addTurn("user", ev.transcript);
+        }
+        transcript.scrollTop = transcript.scrollHeight;
+      };
+      mic.getTracks().forEach((t) => pc.addTrack(t, mic));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const res = await fetch("/session", { method: "POST", headers: { "Content-Type": "application/sdp" }, body: offer.sdp });
+      if (!res.ok) throw new Error("No /session");
+      await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+      setLiveState(true, "Connected • Live Voice");
+    }
+
+    function stopRTC() {
+      isTalking = false;
+      micAnalyser = remoteAnalyser = null;
+      dc?.close(); pc?.close(); mic?.getTracks().forEach((t) => t.stop());
+      dc = pc = mic = null;
+      setLiveState(false, "Click the blob to start");
+      caption.textContent = "Disconnected.";
+    }
+
+    blobTrigger.addEventListener("click", async () => {
+      if (live) return stopRTC();
+      transcript.innerHTML = "";
+      qIdx = 0;
+      if (demoMode.checked) {
+        setLiveState(true, "Connected • Demo");
+        await streamAgent("Hi, I'm ready for your interview. " + prompts[0]);
+        qIdx = 1;
+        return;
+      }
+      try {
+        await startRTC();
+      } catch {
+        stopRTC();
+        addTurn("agent", "No /session endpoint reached. Toggle Demo on to preview immediately.");
+      }
+    });
+
+    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = "";
+      addTurn("user", val);
+      if (dc?.readyState === "open") {
+        dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: val }] } }));
+        dc.send(JSON.stringify({ type: "response.create" }));
+        return;
+      }
+      if (qIdx < prompts.length) {
+        await streamAgent("Got it. Next question: " + prompts[qIdx]);
+        qIdx += 1;
+      } else {
+        await streamAgent("That wraps up our interview questions.");
+      }
+    });
+
+    document.getElementById("museBtn").addEventListener("click", async () => {
+      if (!lastAgent) return;
+      try {
+        await fetch(document.getElementById("museUrl").value.trim(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: lastAgent })
+        });
+        status.textContent = "Sent last agent message to Muse bridge";
+      } catch {
+        status.textContent = "Muse bridge unreachable";
+      }
+    });
+  </script>
+</body>
+</html>
